@@ -1,0 +1,187 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Authenticated safety inspector profile storing display identity, job role, and default site country.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 180
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "Safety Engineer",
+            "HSE Manager",
+            "Site Supervisor",
+            "Project Engineer",
+            "Healthcare Safety Officer",
+            "Auditor / Inspector",
+            "Others"
+          ],
+          "maxLength": 60
+        },
+        "customRole": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "country": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "organization": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 64
+        }
+      },
+      "required": ["uid", "email", "role", "country", "createdAt", "updatedAt"]
+    },
+    "InspectionRecord": {
+      "title": "Inspection Record",
+      "description": "Saved site safety inspection report scoped to the authenticated user.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["image", "video", "use-case"],
+          "maxLength": 20
+        },
+        "country": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "inspectorRole": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "siteZone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "standardFramework": {
+          "type": "string",
+          "maxLength": 260
+        },
+        "sourceLabel": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "useCaseText": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "engineerNotes": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "overallRisk": {
+          "type": "string",
+          "enum": ["Critical", "High", "Moderate", "Low"],
+          "maxLength": 20
+        },
+        "stopWorkRequired": {
+          "type": "boolean"
+        },
+        "stopWorkReason": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "executiveSummary": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "compliantObservations": {
+          "type": "array"
+        },
+        "requiredPpe": {
+          "type": "array"
+        },
+        "hazards": {
+          "type": "array"
+        },
+        "reportCreatedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "id",
+        "uid",
+        "mode",
+        "country",
+        "siteZone",
+        "standardFramework",
+        "sourceLabel",
+        "overallRisk",
+        "stopWorkRequired",
+        "executiveSummary",
+        "compliantObservations",
+        "requiredPpe",
+        "hazards",
+        "reportCreatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile containing role, default site country, and account metadata, readable and writable only by the owner."
+    },
+    "/users/{userId}/inspections/{inspectionId}": {
+      "schema": { "$ref": "#/entities/InspectionRecord" },
+      "description": "User-owned inspection reports synced across devices."
+    }
+  }
+}

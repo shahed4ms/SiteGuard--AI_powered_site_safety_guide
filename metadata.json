@@ -1,0 +1,6 @@
+{
+  "name": "SiteGuard EM385",
+  "description": "AI construction site safety hazard detection and engineering audit tool aligned with USACE EM 385-1-1 (2024) and workplace hazard standards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

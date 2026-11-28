@@ -420,7 +420,7 @@ export default function App() {
         throw new Error('Could not start background inspection job. Please try again.');
       }
 
-      const maxWaitMs = payload.mode === 'video' ? 180000 : 140000;
+      const maxWaitMs = payload.mode === 'video' ? 200000 : 160000;
       const pollStart = Date.now();
       let consecutivePollFailures = 0;
 

@@ -414,15 +414,20 @@ function isRetryableError(err: unknown): boolean {
     msg.includes("UNAVAILABLE") ||
     msg.includes("high demand") ||
     msg.includes("ETIMEDOUT") ||
+    msg.includes("AbortError") ||
     msg.includes("ECONNRESET") ||
     msg.includes("INVALID_MODEL_JSON")
   );
 }
 
-function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+function withTimeout<T>(fn: (signal: AbortSignal) => Promise<T>, ms: number): Promise<T> {
+  const controller = new AbortController();
   return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("ETIMEDOUT_UPSTREAM")), ms);
-    promise.then(
+    const timer = setTimeout(() => {
+      controller.abort();
+      reject(new Error("ETIMEDOUT_UPSTREAM"));
+    }, ms);
+    fn(controller.signal).then(
       (val) => {
         clearTimeout(timer);
         resolve(val);
@@ -464,15 +469,34 @@ function parseModelJson(rawText: string | undefined): Record<string, unknown> {
 }
 
 async function runWithModelFallback<T>(
-  fn: (modelName: string) => Promise<T>,
+  fn: (modelName: string, thinkingLevel: ThinkingLevel, signal: AbortSignal) => Promise<T>,
   primaryTimeoutMs: number,
   fallbackTimeoutMs: number
 ): Promise<T> {
-  const plan: Array<{ model: string; timeoutMs: number; delayBeforeMs: number }> = [
-    { model: MODEL_NAME, timeoutMs: primaryTimeoutMs, delayBeforeMs: 0 },
-    { model: FALLBACK_MODEL_NAME, timeoutMs: fallbackTimeoutMs, delayBeforeMs: 800 },
-    { model: MODEL_NAME, timeoutMs: primaryTimeoutMs, delayBeforeMs: 2000 },
-    { model: FALLBACK_MODEL_NAME, timeoutMs: fallbackTimeoutMs, delayBeforeMs: 3000 },
+  const plan: Array<{
+    model: string;
+    thinkingLevel: ThinkingLevel;
+    timeoutMs: number;
+    delayBeforeMs: number;
+  }> = [
+    {
+      model: MODEL_NAME,
+      thinkingLevel: ThinkingLevel.MEDIUM,
+      timeoutMs: primaryTimeoutMs,
+      delayBeforeMs: 0,
+    },
+    {
+      model: MODEL_NAME,
+      thinkingLevel: ThinkingLevel.LOW,
+      timeoutMs: Math.min(primaryTimeoutMs, 40000),
+      delayBeforeMs: 600,
+    },
+    {
+      model: FALLBACK_MODEL_NAME,
+      thinkingLevel: ThinkingLevel.MINIMAL,
+      timeoutMs: fallbackTimeoutMs,
+      delayBeforeMs: 1200,
+    },
   ];
 
   let lastError: unknown;
@@ -483,17 +507,24 @@ async function runWithModelFallback<T>(
     }
     const started = Date.now();
     try {
-      return await withTimeout(fn(step.model), step.timeoutMs);
+      return await withTimeout(
+        (signal) => fn(step.model, step.thinkingLevel, signal),
+        step.timeoutMs
+      );
     } catch (err) {
       lastError = err;
       const elapsed = Date.now() - started;
       const msg = err instanceof Error ? err.message : String(err);
-      console.warn(
-        `[Gemini attempt ${i + 1}/${plan.length}] model=${step.model} failed after ${elapsed}ms: ${msg}`
-      );
-      if (isRetryableError(err)) {
+      const willRetry = i < plan.length - 1 && isRetryableError(err);
+      if (willRetry) {
+        console.log(
+          `[Gemini retry ${i + 1}/${plan.length}] model=${step.model} elapsed=${elapsed}ms reason=${msg}`
+        );
         continue;
       }
+      console.error(
+        `[Gemini attempt ${i + 1}/${plan.length}] model=${step.model} failed after ${elapsed}ms: ${msg}`
+      );
       throw err;
     }
   }
@@ -600,23 +631,22 @@ async function executeInspectionJob(params: InspectionJobParams): Promise<Record
     parts.push({ text: promptLines.join("\n\n") });
 
     const parsed = await runWithModelFallback(
-      async (activeModel) => {
+      async (activeModel, thinkingLevel, abortSignal) => {
         const response = await ai.models.generateContent({
           model: activeModel,
           contents: { parts },
           config: {
+            abortSignal,
             systemInstruction: buildSystemInstruction(mode, countryProfile),
             responseMimeType: "application/json",
             responseSchema: inspectionResponseSchema,
-            ...(activeModel === MODEL_NAME
-              ? { thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM } }
-              : {}),
+            thinkingConfig: { thinkingLevel },
           },
         });
         return parseModelJson(response.text);
       },
-      mode === "video" ? 85000 : 45000,
-      mode === "video" ? 85000 : 48000
+      mode === "video" ? 90000 : 55000,
+      mode === "video" ? 75000 : 35000
     );
 
     const rawHazards = Array.isArray(parsed.hazards) ? parsed.hazards : [];
@@ -982,11 +1012,15 @@ async function startServer() {
         : "";
 
       const answer = await runWithModelFallback(
-        async (activeModel) => {
+        async (activeModel, _thinkingLevel, abortSignal) => {
+          const fastThinking =
+            activeModel === MODEL_NAME ? ThinkingLevel.LOW : ThinkingLevel.MINIMAL;
           const response = await ai.models.generateContent({
             model: activeModel,
             contents: prompt,
             config: {
+              abortSignal,
+              thinkingConfig: { thinkingLevel: fastThinking },
               systemInstruction: `You are a Senior Construction & Healthcare Safety Engineer at SYNCDD Labs SiteGuard. Give clear, scannable, practical field answers in plain English (short bullet steps when listing actions or toolbox talks) grounded in:${countryDirective}\n${SAFETY_REFERENCE_KNOWLEDGE}\nInclude exact thresholds (heights, clearances, permits, waste colour codes) and concise steps crews can follow immediately.`,
             },
           });
@@ -995,8 +1029,8 @@ async function startServer() {
             "Unable to generate guidance for this question. Please rephrase and try again."
           );
         },
-        24000,
-        28000
+        40000,
+        32000
       );
 
       res.json({ answer });

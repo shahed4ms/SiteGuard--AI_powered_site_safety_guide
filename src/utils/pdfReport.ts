@@ -121,11 +121,11 @@ export async function downloadInspectionPdf(report: InspectionReport): Promise<v
     y += summaryLines.length * 4.5 + 4;
   }
 
-  if (report.requiredPpe.length > 0) {
+  if ((report.requiredPpe ?? []).length > 0) {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(9);
     doc.setTextColor(15, 23, 42);
-    const ppeText = `Required Gear (PPE): ${report.requiredPpe.join('  ·  ')}`;
+    const ppeText = `Required Gear (PPE): ${(report.requiredPpe ?? []).join('  ·  ')}`;
     const ppeLines = doc.splitTextToSize(ppeText, contentWidth);
     ensureSpace(ppeLines.length * 4.4 + 4);
     doc.text(ppeLines, margin, y);
@@ -160,7 +160,7 @@ export async function downloadInspectionPdf(report: InspectionReport): Promise<v
   doc.setFontSize(9.5);
   doc.setTextColor(51, 65, 85);
   const safeList =
-    report.compliantObservations.length > 0
+    (report.compliantObservations ?? []).length > 0
       ? report.compliantObservations
       : ['No safe practices clearly verified in this view.'];
   safeList.forEach((item) => {

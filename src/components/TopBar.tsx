@@ -1,7 +1,6 @@
 import React from 'react';
 import type { User } from 'firebase/auth';
 import { BookOpen, ClipboardList, Loader2, Plus, ShieldCheck, UserCircle2 } from 'lucide-react';
-import { PWAInstallButton } from './PWAInstallButton';
 
 export type AppView = 'inspection' | 'standards' | 'log';
 
@@ -104,10 +103,8 @@ export const TopBar: React.FC<TopBarProps> = ({
             </button>
           </nav>
 
-          {/* Zone 3: Install App + Account trigger + primary New Inspection action */}
+          {/* Zone 3: Account trigger + primary New Inspection action */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <PWAInstallButton compact />
-
             {onOpenProfile && authReady && (
               <button
                 type="button"

@@ -615,8 +615,8 @@ async function executeInspectionJob(params: InspectionJobParams): Promise<Record
         });
         return parseModelJson(response.text);
       },
-      mode === "video" ? 85000 : 35000,
-      mode === "video" ? 85000 : 42000
+      mode === "video" ? 85000 : 45000,
+      mode === "video" ? 85000 : 48000
     );
 
     const rawHazards = Array.isArray(parsed.hazards) ? parsed.hazards : [];
@@ -828,6 +828,33 @@ async function startServer() {
   const app = express();
   app.use(express.json({ limit: "2mb" }));
 
+  const extraOrigins = (process.env.ALLOWED_ORIGIN || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  app.use("/api", (req: Request, res: Response, next: NextFunction) => {
+    const origin = req.headers.origin;
+    if (origin) {
+      const isAllowed =
+        origin === "https://syncddlabs.netlify.app" ||
+        /^https:\/\/[a-z0-9-]+--syncddlabs\.netlify\.app$/i.test(origin) ||
+        /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin) ||
+        extraOrigins.includes(origin);
+      if (isAllowed) {
+        res.setHeader("Access-Control-Allow-Origin", origin);
+        res.setHeader("Vary", "Origin");
+        res.setHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
+        res.setHeader("Access-Control-Allow-Headers", "Content-Type,Authorization");
+      }
+    }
+    if (req.method === "OPTIONS") {
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
+
   app.get("/api/health", (_req: Request, res: Response) => {
     res.setHeader("Cache-Control", "no-store");
     res.json({ ok: true, apiKeyConfigured: Boolean(process.env.GEMINI_API_KEY) });
@@ -978,31 +1005,6 @@ async function startServer() {
       const mapped = mapGeminiError(err);
       res.status(mapped.status).json({ error: mapped.message });
     }
-  });
-
-  // Google Play Store Trusted Web Activity (TWA) Digital Asset Links
-  app.get("/.well-known/assetlinks.json", (_req: Request, res: Response) => {
-    const packageName = process.env.ANDROID_PACKAGE_ID || "app.syncddlabs.siteguard";
-    const rawFingerprints = process.env.ANDROID_SHA256_FINGERPRINT || "";
-    const fingerprints = rawFingerprints
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-
-    res.setHeader("Cache-Control", "public, max-age=3600");
-    res.json([
-      {
-        relation: ["delegate_permission/common.handle_all_urls"],
-        target: {
-          namespace: "android_app",
-          package_name: packageName,
-          sha256_cert_fingerprints:
-            fingerprints.length > 0
-              ? fingerprints
-              : ["REPLACE_WITH_GOOGLE_PLAY_SIGNING_SHA256_FINGERPRINT"],
-        },
-      },
-    ]);
   });
 
   // Never let unknown or redirected /api/* requests fall through to Vite / index.html

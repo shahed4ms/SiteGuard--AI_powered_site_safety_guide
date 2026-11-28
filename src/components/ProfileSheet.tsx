@@ -20,7 +20,6 @@ import {
   USER_ROLE_OPTIONS,
 } from '../services/userStore';
 import type { InspectorRole, UserProfile } from '../types/safety';
-import { PWAInstallButton } from './PWAInstallButton';
 
 const COUNTRY_REGIONS: Array<'Asia-Pacific & Americas' | 'Europe & UK' | 'Middle East'> = [
   'Asia-Pacific & Americas',
@@ -327,8 +326,6 @@ export const ProfileSheet: React.FC<ProfileSheetProps> = ({
                     <span>{isAuthenticating ? 'Connecting to Google...' : 'Continue with Google'}</span>
                   </button>
 
-                  <PWAInstallButton />
-
                   <div className="pt-2 border-t border-slate-100 text-xs text-slate-500 flex items-center justify-between gap-2">
                     <span>Published by SYNCDD Labs</span>
                     <a
@@ -512,8 +509,6 @@ export const ProfileSheet: React.FC<ProfileSheetProps> = ({
                       {needsProfileSetup ? 'Save Profile & Continue' : 'Save Profile Changes'}
                     </span>
                   </button>
-
-                  <PWAInstallButton />
 
                   {/* Account Deletion */}
                   {userProfile && (

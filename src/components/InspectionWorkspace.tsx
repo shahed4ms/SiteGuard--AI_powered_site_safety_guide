@@ -28,6 +28,7 @@ import {
   Upload,
 } from 'lucide-react';
 import type { InspectionRequestPayload } from '../App';
+import { apiUrl, isCrossOriginApi } from '../config/api';
 import { COUNTRY_SAFETY_RULES, findCountryRule } from '../data/countries';
 import { SCENARIO_PRESETS } from '../data/standards';
 import type {
@@ -507,10 +508,10 @@ export const InspectionWorkspace: React.FC<InspectionWorkspaceProps> = ({
     setIsFollowUpLoading(true);
 
     try {
-      const res = await fetch('/api/inspect/followup', {
+      const res = await fetch(apiUrl('/api/inspect/followup'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
+        credentials: isCrossOriginApi() ? 'omit' : 'same-origin',
         cache: 'no-store',
         body: JSON.stringify({
           question,
@@ -546,6 +547,11 @@ export const InspectionWorkspace: React.FC<InspectionWorkspaceProps> = ({
       }
 
       if (res.status === 401 || !parsed) {
+        if (res.status === 404) {
+          throw new Error(
+            'AI Safety Advisor endpoint (/api/inspect/followup) returned 404. Static hosting alone cannot run AI calls—host server.ts or set VITE_API_BASE_URL.'
+          );
+        }
         throw new Error(
           res.status === 401
             ? 'Session expired. Tap Reconnect Session at the top to refresh.'
@@ -1295,13 +1301,13 @@ export const InspectionWorkspace: React.FC<InspectionWorkspaceProps> = ({
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" aria-hidden="true" />
                   1. What Is Done Correct
                 </h2>
-                {activeReport.compliantObservations.length === 0 ? (
+                {(activeReport.compliantObservations ?? []).length === 0 ? (
                   <p className="text-sm text-slate-600">
                     No safe practices were clearly visible in this view.
                   </p>
                 ) : (
                   <ul className="space-y-1.5 text-sm text-slate-800">
-                    {activeReport.compliantObservations.map((obs, idx) => (
+                    {(activeReport.compliantObservations ?? []).map((obs, idx) => (
                       <li key={idx} className="flex items-start gap-2">
                         <Check
                           className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5"
@@ -1485,14 +1491,14 @@ export const InspectionWorkspace: React.FC<InspectionWorkspaceProps> = ({
               )}
 
               {/* 3. Required PPE / Gear */}
-              {activeReport.requiredPpe.length > 0 && (
+              {(activeReport.requiredPpe ?? []).length > 0 && (
                 <div className="bg-white border border-slate-200 rounded-lg p-4 sm:p-5 space-y-2.5 shadow-2xs">
                   <h2 className="text-xs sm:text-sm font-display font-bold text-slate-900 flex items-center gap-2">
                     <HardHat className="w-4 h-4 text-amber-600 shrink-0" aria-hidden="true" />
                     Required Safety Gear (PPE)
                   </h2>
                   <div className="flex flex-wrap gap-2">
-                    {activeReport.requiredPpe.map((item, idx) => (
+                    {(activeReport.requiredPpe ?? []).map((item, idx) => (
                       <span
                         key={idx}
                         className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-slate-800 bg-slate-50 border border-slate-200 rounded-md"

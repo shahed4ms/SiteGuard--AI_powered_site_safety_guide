@@ -3,6 +3,7 @@ import { onAuthStateChanged, type User } from 'firebase/auth';
 import { MotionConfig } from 'motion/react';
 import { AlertOctagon, CheckCircle2, ExternalLink, Loader2, RefreshCw } from 'lucide-react';
 import { auth } from './firebase';
+import { apiUrl, isCrossOriginApi } from './config/api';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { TopBar } from './components/TopBar';
 import type { AppView } from './components/TopBar';
@@ -221,10 +222,10 @@ export default function App() {
     let cancelled = false;
     const checkSessionHealth = async () => {
       try {
-        const res = await fetch(`/api/health?t=${Date.now()}`, {
+        const res = await fetch(apiUrl(`/api/health?t=${Date.now()}`), {
           method: 'GET',
           cache: 'no-store',
-          credentials: 'same-origin',
+          credentials: isCrossOriginApi() ? 'omit' : 'same-origin',
         });
         const body = await parseJsonSafe(res);
         if (cancelled) return;
@@ -330,19 +331,19 @@ export default function App() {
         if (payload.useCaseText) {
           formData.append('useCaseText', payload.useCaseText);
         }
-        return fetch('/api/inspect/start', {
+        return fetch(apiUrl('/api/inspect/start'), {
           method: 'POST',
           body: formData,
           cache: 'no-store',
-          credentials: 'same-origin',
+          credentials: isCrossOriginApi() ? 'omit' : 'same-origin',
           signal: startUploadController.signal,
         });
       }
-      return fetch('/api/inspect/start', {
+      return fetch(apiUrl('/api/inspect/start'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         cache: 'no-store',
-        credentials: 'same-origin',
+        credentials: isCrossOriginApi() ? 'omit' : 'same-origin',
         signal: startUploadController.signal,
         body: JSON.stringify({
           mode: payload.mode,
@@ -381,6 +382,11 @@ export default function App() {
         }
         if (startBody.isHtml) {
           const detail = startBody.htmlTitle ? ` (${startBody.htmlTitle})` : '';
+          if (startRes.status === 404) {
+            throw new Error(
+              'Inspection backend API (/api/inspect/start) returned 404. Static hosting (such as Netlify dist/ alone) cannot run AI inspections—host the Node server (server.ts) and proxy /api/* or set VITE_API_BASE_URL.'
+            );
+          }
           if (!startRes.ok) {
             throw new Error(
               `Server proxy returned HTTP ${startRes.status}${detail}. Please wait a moment and try again.`
@@ -424,12 +430,15 @@ export default function App() {
         const pollController = new AbortController();
         const pollTimer = window.setTimeout(() => pollController.abort(), 15000);
         try {
-          const statusRes = await fetch(`/api/inspect/status/${encodeURIComponent(jobId)}`, {
-            method: 'GET',
-            cache: 'no-store',
-            credentials: 'same-origin',
-            signal: pollController.signal,
-          });
+          const statusRes = await fetch(
+            apiUrl(`/api/inspect/status/${encodeURIComponent(jobId)}`),
+            {
+              method: 'GET',
+              cache: 'no-store',
+              credentials: isCrossOriginApi() ? 'omit' : 'same-origin',
+              signal: pollController.signal,
+            }
+          );
           window.clearTimeout(pollTimer);
 
           const statusBody = await parseJsonSafe(statusRes);
